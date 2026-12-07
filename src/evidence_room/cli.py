@@ -33,6 +33,24 @@ def build_parser() -> argparse.ArgumentParser:
         help="repeat to subscribe to several; default: all events",
     )
     hook_sub.add_parser("list", help="list webhooks and their delivery counts")
+
+    user = sub.add_parser("user", help="manage accounts")
+    user_sub = user.add_subparsers(dest="user_command", required=True)
+    uadd = user_sub.add_parser("add", help="create an account")
+    uadd.add_argument("--email", required=True)
+    uadd.add_argument("--name", required=True)
+    uadd.add_argument("--role", required=True, choices=["lawyer", "analyst", "admin"])
+    uadd.add_argument(
+        "--password-stdin",
+        action="store_true",
+        help="read the password from standard input instead of prompting",
+    )
+    uadd.add_argument(
+        "--if-missing",
+        action="store_true",
+        help="do nothing (exit 0) when the account already exists",
+    )
+    user_sub.add_parser("list", help="list accounts")
     return parser
 
 
@@ -47,6 +65,8 @@ def main(argv: list[str] | None = None) -> int:
         return _scan(args.touchpoint, args.triggered_by)
     if args.command == "webhook":
         return _webhook(args)
+    if args.command == "user":
+        return _user(args)
     build_parser().print_help()
     return 0
 
@@ -76,6 +96,52 @@ def _scan(touchpoint_id: int, triggered_by: str) -> int:
         for f in rows:
             print(f"  {f.rule_id:<9} {f.status:<7} Art. {f.paragraph:<14} {f.target}")
     print(SCOPE_LINE)
+    return 0
+
+
+def _user(args: argparse.Namespace) -> int:
+    import getpass
+
+    from sqlalchemy import func, select
+
+    from evidence_room import auth
+    from evidence_room.db import session_factory
+    from evidence_room.models import User
+
+    sf = session_factory()
+    if args.user_command == "list":
+        with sf() as s:
+            for u in s.scalars(select(User).order_by(User.id)):
+                print(f"{u.id}  {u.role:<8} {u.email}  {u.name}")
+        return 0
+    with sf() as s:
+        exists = s.scalars(
+            select(User).where(func.lower(User.email) == args.email.strip().lower())
+        ).first()
+    if exists and args.if_missing:
+        print(f"account {exists.email} already exists; left unchanged")
+        return 0
+    if args.password_stdin:
+        password = sys.stdin.readline().rstrip("\n")
+    else:
+        password = getpass.getpass("Password: ")
+        if getpass.getpass("Repeat password: ") != password:
+            print("passwords do not match", file=sys.stderr)
+            return 2
+    try:
+        with sf() as s, s.begin():
+            created = auth.create_user(
+                s,
+                email=args.email,
+                name=args.name,
+                role=args.role,
+                password=password,
+                actor="cli",
+            )
+            print(f"account {created.id}: {created.email} ({created.role})")
+    except auth.AccountError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
     return 0
 
 

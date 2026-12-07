@@ -28,6 +28,8 @@ def test_healthz_503_when_db_unreachable() -> None:
     assert resp.json()["db"] == "unreachable"
 
 
-def test_index_carries_scope_line(engine: Engine) -> None:
+def test_about_page_carries_scope_line(engine: Engine) -> None:
     client = TestClient(create_app(lambda: engine))
-    assert client.get("/").json()["scope"] == SCOPE_LINE
+    resp = client.get("/about")
+    assert resp.status_code == 200
+    assert SCOPE_LINE in resp.text

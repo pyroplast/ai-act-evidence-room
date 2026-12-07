@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "macros.html" import chip, scan_status, sha, bytes %}
+{% block title %}Scan {{ scan.id }}{% endblock %}
+{% block crumbs %}<nav class="crumbs"><a href="/clients">Clients</a> › <a href="/clients/{{ scan.client_id }}">{{ scan.client_name }}</a> › <a href="/matters/{{ scan.matter_id }}">{{ scan.matter_title }}</a> › Scan {{ scan.id }}</nav>{% endblock %}
+{% block content %}
+<div class="titlerow"><h1>Scan {{ scan.id }}</h1> {{ scan_status(scan.status) }}</div>
+<dl class="facts card">
+  <dt>Touchpoint</dt><dd><span class="kind">{{ scan.kind }}</span> {{ scan.target }}</dd>
+  <dt>Started</dt><dd>{{ scan.started_at|utc }}</dd>
+  <dt>Finished</dt><dd>{{ scan.finished_at|utc }}</dd>
+  <dt>Scanner</dt><dd>ai-disclosure-scan {{ scan.scanner_version or '—' }}</dd>
+  <dt>Triggered by</dt><dd>{{ scan.triggered_by }}</dd>
+  {% if scan.error %}<dt>Error</dt><dd class="error">{{ scan.error }}</dd>{% endif %}
+</dl>
+
+{% if regressions %}
+<section class="card" aria-labelledby="chg-h">
+  <h2 id="chg-h">Changes since the previous scan</h2>
+  <ul class="plain">
+  {% for r in regressions %}
+    <li><span class="badge badge-{{ r.change }}">{{ '▲ regressed' if r.change == 'regressed' else '▼ resolved' }}</span>
+      <a href="/findings/{{ r.finding_id or r.prev_finding_id }}"><strong>{{ r.rule_id }}</strong></a> (Art. {{ r.paragraph }}):
+      {{ r.prev_status|status_label }} → {{ r.status|status_label }}</li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="card" aria-labelledby="sf-h">
+  <h2 id="sf-h">Findings</h2>
+  {% if findings %}
+  <table class="grid">
+    <thead><tr><th>Status</th><th>Rule</th><th>Art.</th><th>About</th></tr></thead>
+    <tbody>
+    {% for f in findings %}
+    <tr><td>{{ chip(f.effective_status) }}</td><td><a href="/findings/{{ f.finding_id }}"><strong>{{ f.rule_id }}</strong></a></td>
+        <td>{{ f.paragraph }}</td><td class="target small">{{ f.target }}{% if f.location %} · {{ f.location }}{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% elif scan.status == 'error' %}<p class="empty">A failed scan records no findings, so it can never look like an improvement.</p>
+  {% else %}<p class="empty">No findings.</p>{% endif %}
+</section>
+
+<section class="card" aria-labelledby="sa-h">
+  <h2 id="sa-h">Stored files</h2>
+  {% if artifacts %}
+  <table class="grid">
+    <thead><tr><th>File</th><th>Kind</th><th class="num">Size</th><th>SHA-256</th><th>Captured</th><th></th></tr></thead>
+    <tbody>
+    {% for a in artifacts %}
+    <tr><td class="target small">{{ a.name or a.kind }}</td><td>{{ a.kind|replace('_', ' ') }}</td><td class="num">{{ bytes(a.bytes) }}</td>
+        <td>{{ sha(a.sha256, full=true) }}</td><td class="small">{{ a.captured_at|utc }}</td>
+        <td>{% if a.purged_at %}<span class="muted">purged</span>{% else %}<a href="/artifacts/{{ a.id }}">view</a>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="empty">No files were stored for this scan.</p>{% endif %}
+</section>
+{% endblock %}

@@ -27,6 +27,9 @@ services:
       dockerfile: Dockerfile
     environment:
       DATABASE_URL: *db-url
+      # Signs session cookies. Unset: random per start (everyone is signed out on restart).
+      SECRET_KEY: ${SECRET_KEY:-}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
     depends_on:
       db:
         condition: service_healthy

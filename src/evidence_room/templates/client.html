@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ client.name }}{% endblock %}
+{% block crumbs %}<nav class="crumbs"><a href="/clients">Clients</a> › {{ client.name }}</nav>{% endblock %}
+{% block content %}
+<h1>{{ client.name }}</h1>
+{% if client.notes %}<p class="muted">{{ client.notes }}</p>{% endif %}
+<h2>Matters</h2>
+{% if matters %}
+<table class="grid">
+  <thead><tr><th>Matter</th><th>Status</th><th class="num">Touchpoints</th><th>Last scan</th><th>Retention</th></tr></thead>
+  <tbody>
+  {% for m in matters %}
+    <tr><td><a href="/matters/{{ m.id }}">{{ m.title }}</a></td><td>{{ m.status|replace('_', ' ') }}</td>
+        <td class="num">{{ m.touchpoints }}</td><td>{{ m.last_scan_at|utc }}</td>
+        <td>{{ (m.retention_days ~ ' days') if m.retention_days else 'until purged by hand' }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="empty">No matters for this client yet.</p>{% endif %}
+{% endblock %}

@@ -26,6 +26,10 @@ class Settings:
     smtp_starttls: bool
     digest_from: str
     digest_to: tuple[str, ...]
+    # Signs the session cookie. Empty: a random key per process (sessions end on restart).
+    secret_key: str = ""
+    # Send the session cookie over HTTPS only. Turn on behind TLS.
+    session_cookie_secure: bool = False
 
     @property
     def email_enabled(self) -> bool:
@@ -47,4 +51,7 @@ def get_settings() -> Settings:
         smtp_starttls=os.environ.get("SMTP_STARTTLS", "true").lower() in ("1", "true", "yes"),
         digest_from=os.environ.get("DIGEST_FROM", "evidence-room@localhost"),
         digest_to=tuple(a.strip() for a in os.environ.get("DIGEST_TO", "").split(",") if a.strip()),
+        secret_key=os.environ.get("SECRET_KEY", ""),
+        session_cookie_secure=os.environ.get("SESSION_COOKIE_SECURE", "").lower()
+        in ("1", "true", "yes"),
     )

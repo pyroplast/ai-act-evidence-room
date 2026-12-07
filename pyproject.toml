@@ -20,6 +20,9 @@ dependencies = [
     "alembic>=1.13,<2",
     "psycopg[binary]>=3.2,<4",
     "jinja2>=3.1,<4",
+    "argon2-cffi>=23.1,<26",
+    "itsdangerous>=2.2,<3",
+    "python-multipart>=0.0.9,<1",
 ]
 
 [project.optional-dependencies]
@@ -39,6 +42,9 @@ evidence-room = "evidence_room.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+evidence_room = ["templates/*.html", "static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

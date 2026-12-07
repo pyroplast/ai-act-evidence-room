@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}About{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>About this tool</h1>
+  <p>Evidence Room runs the open-source scanner
+    <a href="https://github.com/pyroplast/ai-disclosure-scan">ai-disclosure-scan</a> on a schedule for each client matter,
+    stores what it saw by SHA-256 in a tamper-evident record, and lets a lawyer confirm or override every machine finding with a written reason.</p>
+  <p>It records observable technical signals and the lawyer's decisions. It does not decide whether a client meets its obligations, and it never calls a language model: every result can be reproduced from the same inputs.</p>
+  <p class="scope-inline"><strong>Scope.</strong> {{ scope }}</p>
+</section>
+{% endblock %}

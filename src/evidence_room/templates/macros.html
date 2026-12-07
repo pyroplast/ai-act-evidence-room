@@ -1,0 +1,20 @@
+{% macro chip(status) -%}
+<span class="chip chip-{{ status or 'none' }}">{{ status|status_label }}</span>
+{%- endmacro %}
+
+{% macro scan_status(status) -%}
+<span class="scanstate scanstate-{{ status }}">{{ status }}</span>
+{%- endmacro %}
+
+{% macro sha(value, full=false) -%}
+{% if value %}<code class="sha" title="SHA-256 {{ value }}">{{ value if full else value[:12] ~ '…' }}</code>{% else %}<span class="muted">—</span>{% endif %}
+{%- endmacro %}
+
+{% macro changes(regressed, resolved) -%}
+{% if regressed %}<span class="badge badge-regressed" title="Findings that got worse since the previous scan">▲ {{ regressed }} regressed</span>{% endif %}
+{% if resolved %}<span class="badge badge-resolved" title="Findings that went back to pass, info or absent">▼ {{ resolved }} resolved</span>{% endif %}
+{%- endmacro %}
+
+{% macro bytes(n) -%}
+{% if n is none %}—{% elif n < 1024 %}{{ n }} B{% elif n < 1048576 %}{{ '%.1f'|format(n / 1024) }} KB{% else %}{{ '%.1f'|format(n / 1048576) }} MB{% endif %}
+{%- endmacro %}

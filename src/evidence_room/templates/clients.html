@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Clients{% endblock %}
+{% block content %}
+<h1>Clients</h1>
+{% if clients %}
+<table class="grid">
+  <thead><tr><th>Client</th><th class="num">Open matters</th><th class="num">All matters</th></tr></thead>
+  <tbody>
+  {% for c in clients %}
+    <tr><td><a href="/clients/{{ c.id }}">{{ c.name }}</a>{% if c.notes %}<div class="muted small">{{ c.notes }}</div>{% endif %}</td>
+        <td class="num">{{ c.open_matters }}</td><td class="num">{{ c.matters }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">No clients yet. The demo seeds three fictional ones (<code>make demo</code>).</p>
+{% endif %}
+{% endblock %}

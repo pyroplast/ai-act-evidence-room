@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% from "macros.html" import chip, scan_status, changes %}
+{% block title %}{{ matter.title }}{% endblock %}
+{% block crumbs %}<nav class="crumbs"><a href="/clients">Clients</a> › <a href="/clients/{{ matter.client_id }}">{{ matter.client_name }}</a> › {{ matter.title }}</nav>{% endblock %}
+{% block content %}
+<div class="titlerow">
+  <h1>{{ matter.title }}</h1>
+  <span class="pill">{{ matter.status|replace('_', ' ') }}</span>
+</div>
+<p class="muted">Opened {{ matter.opened_at|utc }} · Evidence kept {{ (matter.retention_days ~ ' days') if matter.retention_days else 'until purged by hand' }}</p>
+
+<section class="card" aria-labelledby="summary-h">
+  <h2 id="summary-h">Signals by Article 50 paragraph</h2>
+  <p class="muted small">Latest finished scan of each active touchpoint. Where a lawyer has recorded a decision, it replaces the machine status (latest decision wins).</p>
+  {% if summary.paragraphs %}
+  <table class="grid summary">
+    <thead><tr><th>Paragraph</th>{% for s in summary.statuses %}<th class="num">{{ chip(s) }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for p in summary.paragraphs %}
+      <tr><th scope="row">Art. {{ p }}</th>
+        {% for s in summary.statuses %}<td class="num" data-cell="{{ p }}|{{ s }}">{{ summary.cells.get((p, s), '') }}</td>{% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><th scope="row">Total</th>{% for s in summary.statuses %}<td class="num" data-total="{{ s }}">{{ summary.totals[s] }}</td>{% endfor %}</tr></tfoot>
+  </table>
+  {% else %}<p class="empty">No finished scan yet.</p>{% endif %}
+</section>
+
+<section class="card" aria-labelledby="tp-h">
+  <h2 id="tp-h">Touchpoints</h2>
+  <table class="grid">
+    <thead><tr><th>What is scanned</th><th>Role</th><th>Schedule</th><th>Latest scan</th><th>Changes</th><th></th></tr></thead>
+    <tbody>
+    {% for t in touchpoints %}
+      <tr id="touchpoint-{{ t.id }}">
+        <td><span class="kind">{{ t.kind }}</span> <span class="target">{{ t.target }}</span>
+          {% if not t.active %}<span class="pill">inactive</span>{% endif %}</td>
+        <td>{{ t.party_role }}</td>
+        <td>{{ t.schedule }}{% if t.next_run_at and not t.due %}<div class="muted small">next {{ t.next_run_at|utc }}</div>{% endif %}</td>
+        <td>
+          {% if t.running %}{{ scan_status('running') }}
+          {% elif t.due %}<span class="scanstate scanstate-queued">requested</span>
+          {% elif t.last_scan_id %}<a href="/scans/{{ t.last_scan_id }}">{{ scan_status(t.last_scan_status) }}</a>
+            <div class="muted small">{{ t.latest_done_at|utc if t.last_scan_status == 'done' else '' }}</div>
+          {% else %}<span class="muted">never</span>{% endif %}
+          {% if t.last_scan_status == 'error' and not t.running %}<div class="error small">{{ t.last_scan_error }}</div>{% endif %}
+        </td>
+        <td>{{ changes(t.regressed, t.resolved) }}</td>
+        <td>
+          <form method="post" action="/touchpoints/{{ t.id }}/scan" class="inline">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" {% if t.running or t.due or not t.active %}disabled{% endif %}>Scan now</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card" aria-labelledby="f-h">
+  <h2 id="f-h">Current findings</h2>
+  {% if findings %}
+  <table class="grid">
+    <thead><tr><th>Status</th><th>Rule</th><th>Art.</th><th>About</th><th>Lawyer decision</th></tr></thead>
+    <tbody>
+    {% for f in findings %}
+      <tr>
+        <td>{{ chip(f.effective_status) }}{% if f.decision and f.effective_status != f.machine_status %}<div class="muted small">machine: {{ f.machine_status|status_label }}</div>{% endif %}
+          {% if f.regressed %}<span class="badge badge-regressed" title="Got worse since the previous scan">▲ new</span>{% endif %}</td>
+        <td><a href="/findings/{{ f.finding_id }}"><strong>{{ f.rule_id }}</strong></a><div class="small">{{ f.basis.title if f.basis else '' }}</div></td>
+        <td>{{ f.paragraph }}</td>
+        <td class="target small">{{ f.target }}{% if f.location %}<div class="muted">{{ f.location }}</div>{% endif %}</td>
+        <td>{% if f.decision %}{{ decision_labels[f.decision] }}<div class="muted small">{{ f.reviewed_at|utc }}</div>{% else %}<span class="muted">not reviewed</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="empty">No findings yet.</p>{% endif %}
+</section>
+
+<section class="card" aria-labelledby="tl-h">
+  <h2 id="tl-h">Scan timeline</h2>
+  {% if scans %}
+  <ol class="timeline">
+    {% for s in scans %}
+    <li class="tl-{{ s.status }}">
+      <a href="/scans/{{ s.id }}">Scan {{ s.id }}</a> · {{ s.started_at|utc }} · {{ scan_status(s.status) }}
+      · <span class="kind">{{ s.kind }}</span> <span class="target small">{{ s.target }}</span>
+      {% if s.status == 'done' %}· {{ s.findings }} finding{{ '' if s.findings == 1 else 's' }}{% endif %}
+      {{ changes(s.regressed, s.resolved) }}
+      {% if s.error %}<div class="error small">{{ s.error }}</div>{% endif %}
+      <div class="muted small">triggered by {{ s.triggered_by }}{% if s.scanner_version %} · scanner {{ s.scanner_version }}{% endif %}</div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}<p class="empty">No scans yet.</p>{% endif %}
+</section>
+{% endblock %}

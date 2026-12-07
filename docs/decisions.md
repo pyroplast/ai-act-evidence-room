@@ -143,3 +143,25 @@ Enabled only when both `SMTP_HOST` and `DIGEST_TO` are set (STARTTLS and login a
 ## D-022 — The demo webhook sink verifies signatures (M3)
 
 `docker/webhook-sink/sink.py` (standard library only) verifies `X-Evidence-Signature` with `SINK_SECRET` and a 300-second timestamp tolerance. It answers 401 to a bad signature and 200 otherwise, and records every request with `verified` and `reason`. `POST /_control {"fail_status": 500}` makes it fail on purpose, for the retry demo. Tests load the same file in-process (with the timestamp check off, because the worker signs with the tests' frozen clock), so the code the demo runs is the code the tests exercise. Its `verify()` matches `evidence_room.notify.verify()`, and a test asserts that both give the same answers.
+
+## D-023 — Server-rendered pages with plain forms; htmx not vendored yet (M4)
+
+The review UI is Jinja2 templates and ordinary HTML forms (POST, then redirect, then GET). Every page works with JavaScript off, prints cleanly, and is easy to test with plain HTTP. CLAUDE.md lists htmx in the stack; nothing in M4 *needs* it, and adding it means committing a third-party `htmx.min.js` to `static/`, since pages must not load scripts from a CDN at runtime (offline demo, a law firm's privacy). That download is left for the project owner to approve. The obvious first uses are polling a running scan's status on the matter page and submitting the review form in place. The Content-Security-Policy already allows same-origin scripts only, which fits a vendored file.
+
+## D-024 — Roles: lawyers decide, analysts read and request scans (M4)
+
+`lawyer` and `admin` can record review decisions. `analyst` can read everything and press "Scan now", but the review form is hidden and `POST /findings/{id}/reviews` answers 403. This keeps every decision on file attributable to a lawyer (rule 3). Accounts are created from the CLI (`evidence-room user add`, argon2id hashes, at least 12 characters); there is no self-service sign-up and no SSO. `make demo` creates `lawyer@demo.test` and `analyst@demo.test` with the demo-only password `evidence-room-demo` (override with `DEMO_PASSWORD`).
+
+Sessions are a signed cookie (`SECRET_KEY`; a random key per process when unset, logged as a warning), 8-hour lifetime, `SameSite=Lax`, `Secure` when `SESSION_COOKIE_SECURE=true`, cleared on login (no session fixation). Every POST carries a per-session CSRF token. Logins, reviews and scan requests are audited (`user.login`, `review.created`, `scan.requested`). Pages send a strict same-origin CSP, `frame-ancestors 'none'` and `nosniff`. Login rate limiting is not built; put the app behind the firm's reverse proxy or VPN.
+
+## D-025 — "Scan now" asks the worker; evidence is served as data, never rendered (M4)
+
+- "Scan now" sets the touchpoint's `next_run_at` to now and audits `scan.requested`. The worker picks it up on its next poll. Scans never run inside a web request: a browser scan can take a minute, and the app image has no Chromium. The button is disabled while a scan is requested or running.
+- `GET /artifacts/{id}` re-hashes the file before serving it. A file that no longer matches its SHA-256 is refused (409), and a purged one answers 410 with the date; the finding page shows "✓ matches" or "✗ does not match" per file. Captured HTML is served as `text/plain` (the source, never rendered on our origin, so a client's page can't run script in the review UI). Media is served inline only when its bytes are PNG, JPEG or GIF, otherwise as a download. Every artifact response carries `Content-Security-Policy: default-src 'none'; sandbox`, `nosniff` and `X-Evidence-SHA256`.
+- A rejected review (no reason for an override) re-renders the form with HTTP 422, keeps the chosen decision, and records nothing.
+
+## D-026 — Review decisions belong to one observation and do not carry forward (M4, open)
+
+A review row points at one finding, which is one scan's observation. A new scan of the same touchpoint creates new finding rows, so the matter page shows the new observation as "not reviewed", even when nothing changed. This is the simpler and most literal option: a lawyer's reason ("the widget's first message says it is an AI, checked 7 Dec") was given about specific evidence, and the tool does not assume it still holds for evidence it has not shown the lawyer.
+
+**Cost:** with daily scans, decisions effectively last one day on the matter page. The likely alternative is to carry the latest decision forward to the same fingerprint while its machine status stays the same, and drop it as soon as the status changes (which is also when a regression alert fires), showing "carried from finding N" with a link. That changes what a decision means, so it waits for the project owner's call.

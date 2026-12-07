@@ -43,11 +43,15 @@ fmt: venv ## apply ruff formatting and safe fixes
 	$(BIN)/ruff format .
 	$(BIN)/ruff check --fix .
 
-demo: ## full stack + demo services (seeding and scan rounds land in M6)
+DEMO_PASSWORD ?= evidence-room-demo
+
+demo: ## full stack + demo services + demo accounts (seeding and scan rounds land in M6)
 	$(COMPOSE) --profile demo up -d --build --wait
-	@echo "app:      http://localhost:$${APP_PORT:-8000}/"
-	@echo "fixtures: http://localhost:$${FIXTURES_PORT:-8081}/sites/northwind-good/"
-	@echo "sink:     http://localhost:$${SINK_PORT:-8082}/deliveries"
+	@echo '$(DEMO_PASSWORD)' | $(COMPOSE) exec -T app evidence-room user add --if-missing --password-stdin --email lawyer@demo.test --name "Demo Lawyer" --role lawyer
+	@echo '$(DEMO_PASSWORD)' | $(COMPOSE) exec -T app evidence-room user add --if-missing --password-stdin --email analyst@demo.test --name "Demo Analyst" --role analyst
+	@echo "app:      http://localhost:8000/  sign in as lawyer@demo.test or analyst@demo.test, password $(DEMO_PASSWORD) (demo only)"
+	@echo "fixtures: http://localhost:8081/sites/northwind-good/"
+	@echo "sink:     http://localhost:8082/deliveries"
 
 bench: ## measure and write docs/benchmarks.md (lands in M6)
 	@echo "make bench is implemented in milestone M6; no numbers are produced before then." >&2

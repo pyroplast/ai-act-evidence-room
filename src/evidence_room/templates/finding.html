@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% from "macros.html" import chip, sha, bytes %}
+{% block title %}{{ finding.rule_id }} · finding {{ finding.finding_id }}{% endblock %}
+{% block crumbs %}<nav class="crumbs"><a href="/clients">Clients</a> › <a href="/clients/{{ finding.client_id }}">{{ finding.client_name }}</a> › <a href="/matters/{{ finding.matter_id }}">{{ finding.matter_title }}</a> › <a href="/scans/{{ finding.scan_id }}">Scan {{ finding.scan_id }}</a> › Finding {{ finding.finding_id }}</nav>{% endblock %}
+{% block content %}
+<div class="titlerow">
+  <h1>{{ finding.rule_id }}{% if rule.title %} · {{ rule.title }}{% endif %}</h1>
+</div>
+<div class="statusline">
+  <div><span class="label">Effective status</span> {{ chip(finding.effective_status) }}</div>
+  <div><span class="label">Machine status</span> {{ chip(finding.machine_status) }}</div>
+  <div><span class="label">Article</span> 50 paragraph(s) {{ finding.paragraph }}</div>
+  {% if finding.change %}<div><span class="badge badge-{{ finding.change }}">{{ '▲ regressed' if finding.change == 'regressed' else '▼ resolved' }}</span> <span class="muted small">was {{ finding.change_from|status_label }} in the previous scan</span></div>{% endif %}
+</div>
+
+<div class="cols">
+<div class="col-main">
+
+<section class="card" aria-labelledby="obs-h">
+  <h2 id="obs-h">What the scanner observed</h2>
+  <p>{{ finding.detail }}</p>
+  {% if finding.evidence %}<blockquote class="excerpt"><span class="label">Evidence excerpt</span>{{ finding.evidence }}</blockquote>{% endif %}
+  <dl class="facts">
+    <dt>Scanned</dt><dd class="target">{{ finding.target }}</dd>
+    {% if finding.location %}<dt>Where</dt><dd>{{ finding.location }}</dd>{% endif %}
+    <dt>Touchpoint</dt><dd><span class="kind">{{ finding.touchpoint_kind }}</span> {{ finding.touchpoint_target }}</dd>
+    <dt>Scan</dt><dd><a href="/scans/{{ finding.scan_id }}">{{ finding.scan_id }}</a>, finished {{ finding.scan_finished_at|utc }}, ai-disclosure-scan {{ finding.scanner_version }}</dd>
+    <dt>Fingerprint</dt><dd>{{ sha(finding.fingerprint, full=true) }}</dd>
+  </dl>
+</section>
+
+<section class="card" aria-labelledby="basis-h">
+  <h2 id="basis-h">Basis cited by the scanner</h2>
+  <p class="muted small">Quoted from the scanner's rule catalogue, unchanged. Only sources marked <em>law</em> bind; the others explain or summarise.</p>
+  {% if rule.basis %}
+  <ol class="basis">
+    {% for b in rule.basis %}
+    <li>
+      <span class="weight weight-{{ b.weight|replace(' ', '-') }}">{{ b.weight }}</span>
+      <strong>{{ b.pinpoint }}</strong> — {{ b.says }}
+      <div class="small"><a href="{{ b.url }}" rel="noopener noreferrer" target="_blank">{{ b.source }}</a></div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}<p class="empty">This rule is a note about the scan itself and carries no legal basis.</p>{% endif %}
+  <dl class="facts">
+    {% if rule.duty_holder %}<dt>Duty holder</dt><dd>{{ rule.duty_holder }}</dd>{% endif %}
+    {% if rule.why %}<dt>Why the scanner flags it</dt><dd>{{ rule.why }}</dd>{% endif %}
+    {% if rule.scanner_reading %}<dt>Scanner's reading</dt><dd>{{ rule.scanner_reading }} <span class="muted small">(the scanner's interpretation, not the law)</span></dd>{% endif %}
+    {% if rule.fix %}<dt>Technical step the scanner suggests</dt><dd>{{ rule.fix }}</dd>{% endif %}
+  </dl>
+</section>
+
+<section class="card" aria-labelledby="ev-h">
+  <h2 id="ev-h">Stored evidence</h2>
+  <p class="muted small">Each file is stored under its SHA-256 and re-hashed when this page loads.</p>
+  {% if screenshot and screenshot.intact %}
+  <figure class="shot"><img src="/artifacts/{{ screenshot.id }}" alt="Screenshot of {{ finding.touchpoint_target }} taken during scan {{ finding.scan_id }}"><figcaption>Screenshot, {{ sha(screenshot.sha256) }}</figcaption></figure>
+  {% endif %}
+  <table class="grid">
+    <thead><tr><th>File</th><th>Kind</th><th class="num">Size</th><th>SHA-256</th><th>Integrity</th><th></th></tr></thead>
+    <tbody>
+    {% for a in artifacts %}
+      <tr {% if source and a.id == source.id %}class="is-source"{% endif %}>
+        <td class="target small">{{ a.name or a.kind }}{% if source and a.id == source.id %}<div class="small"><strong>the content this finding was computed from</strong></div>{% endif %}</td>
+        <td>{{ a.kind|replace('_', ' ') }}</td>
+        <td class="num">{{ bytes(a.bytes) }}</td>
+        <td>{{ sha(a.sha256, full=true) }}</td>
+        <td>{% if a.purged_at %}<span class="muted">purged {{ a.purged_at|utc }}</span>{% elif a.intact %}<span class="ok">✓ matches</span>{% else %}<span class="error">✗ does not match</span>{% endif %}</td>
+        <td>{% if a.intact %}<a href="/artifacts/{{ a.id }}">view</a> · <a href="/artifacts/{{ a.id }}?download=1">download</a>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+</div>
+<div class="col-side">
+
+<section class="card" aria-labelledby="rev-h">
+  <h2 id="rev-h">Lawyer decisions</h2>
+  {% if reviews %}
+  <ol class="reviews">
+    {% for r in reviews %}
+    <li class="{{ 'current' if loop.last else 'superseded' }}">
+      <div class="review-head"><strong>{{ decision_labels[r.decision] }}</strong>
+        <span class="tag">{{ 'current' if loop.last else 'superseded' }}</span></div>
+      {% if r.reason %}<p class="reason">{{ r.reason }}</p>{% endif %}
+      <div class="muted small">{{ r.reviewer_name }} ({{ r.reviewer_role }}) · {{ r.created_at|utc }}</div>
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="muted small">Decisions are never edited. A new decision supersedes the previous one; all stay on file.</p>
+  {% else %}<p class="empty">No decision yet. The machine status applies.</p>{% endif %}
+</section>
+
+<section class="card" aria-labelledby="form-h">
+  <h2 id="form-h">Record a decision</h2>
+  {% if can_review %}
+  <form method="post" action="/findings/{{ finding.finding_id }}/reviews" class="stack" novalidate>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <fieldset>
+      <legend>Decision</legend>
+      {% for d in decisions %}
+      <label class="radio"><input type="radio" name="decision" value="{{ d }}" {% if form.decision == d %}checked{% endif %}> {{ decision_labels[d] }}</label>
+      {% endfor %}
+      {% if errors.decision %}<p class="field-error" role="alert">{{ errors.decision }}</p>{% endif %}
+    </fieldset>
+    <label>Reason <span class="muted small">(required for every decision except a plain confirmation)</span>
+      <textarea name="reason" rows="4" {% if errors.reason %}aria-invalid="true"{% endif %}>{{ form.reason or '' }}</textarea></label>
+    {% if errors.reason %}<p class="field-error" role="alert">{{ errors.reason }}</p>{% endif %}
+    <button type="submit" class="primary">Record decision</button>
+  </form>
+  {% else %}
+  <p class="muted">Only lawyers record decisions. You can read the finding and request a new scan.</p>
+  {% endif %}
+</section>
+
+</div>
+</div>
+{% endblock %}
