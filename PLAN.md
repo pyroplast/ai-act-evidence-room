@@ -78,10 +78,10 @@ flowchart LR
 - **Accept:** test with two workers proves no double run; switching a fixture from good to bad emits exactly one `finding.regressed` per new GAP or REVIEW (D-017); the sink verifies the signature; a sink returning 500 is retried on schedule.
 
 ### M4: Review UI
-- [ ] Login; clients → matters → touchpoints; "scan now" button
-- [ ] Matter page: summary by Article paragraph (from `v_matter_summary`), timeline of scans, regression badges
-- [ ] Finding page: machine status, evidence excerpt, the rule's legal basis with links, the stored artifact (screenshot/HTML/transcript) with its sha256, and a review form (decision + reason; reason required for overrides)
-- [ ] Review history shown in order; nothing can be edited, only superseded by a new review
+- [x] Login; clients → matters → touchpoints; "scan now" button
+- [x] Matter page: summary by Article paragraph (from `v_matter_summary`), timeline of scans, regression badges
+- [x] Finding page: machine status, evidence excerpt, the rule's legal basis with links, the stored artifact (screenshot/HTML/transcript) with its sha256, and a review form (decision + reason; reason required for overrides)
+- [x] Review history shown in order; nothing can be edited, only superseded by a new review
 - **Accept:** an analyst and a lawyer account in the demo; a lawyer override without a reason is rejected; the effective status on the matter page follows the latest review.
 
 ### M5: Evidence pack export and `verify`
